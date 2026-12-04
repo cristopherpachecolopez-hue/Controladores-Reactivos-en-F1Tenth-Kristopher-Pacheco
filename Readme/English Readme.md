@@ -104,6 +104,101 @@ Update `~/ros2_ws/src/f1tenth_gym_ros/config/sim.yaml`:
 ```yaml
 map_path: '/home/kristopher/ros2_ws/src/f1tenth_gym_ros/
 ```
+## Part 2: Multi-Agent Simulation (4 Vehicles + 5 Static Obstacles)
+
+Simulation scenario on the `Zandvoort_obs` track featuring **5 static obstacles** and **4 simultaneous autonomous vehicles** running the reactive **Follow the Gap (`ftg_node.py`)** controller:
+* **Main Vehicle (`ego` — Deep Blue):** `v_max = 6.5 m/s`, performs overtakes on the clone vehicles.
+* **3 Clone Vehicles (`opp`, `opp2`, `opp3` — Solid Black):** staggered at `5.0 m`, `8.5 m`, and `12.0 m` ahead with progressive target speeds (`3.8`, `4.1`, and `4.4 m/s`).
+
+---
+
+### 1. Build and Map Path Setup
+
+Before building, make sure `map_path` in `src/f1tenth_gym_ros/config/sim.yaml` points to the actual map location on your system:
+
+```yaml
+map_path: '/home/<YOUR_USERNAME>/ros2_ws/src/f1tenth_gym_ros/maps/Zandvoort_obs'
+```
+
+Then build both packages from the workspace root:
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select f1tenth_gym_ros ftg_zandvoort --symlink-install
+source ~/ros2_ws/install/setup.bash
+```
+
+---
+
+### 2. Step-by-Step Execution (4 Terminals)
+
+#### Terminal 1 — Simulator and RViz
+Launches the environment with all 4 URDF models and the `Zandvoort_obs` map:
+
+```bash
+source ~/ros2_ws/install/setup.bash
+ros2 launch f1tenth_gym_ros gym_bridge_launch.py
+```
+
+> **Active RViz Displays:**
+> * `RobotModel` for each agent (`/ego_robot_description`, `/opp_robot_description`, `/opp2_robot_description`, `/opp3_robot_description`).
+> * `LaserScan` on `/scan`.
+> * `Marker` on `/ftg_hud_marker` (4 static corner HUD panels), `/ftg_trajectory_marker` (per-lap trajectory), and `/ftg_target_marker` (target gap point).
+
+#### Terminal 2 — Telemetry Recording with `ros2 bag` (start before moving the vehicles)
+```bash
+rm -rf ~/ros2_ws/bags/bag_zandvoort_4robots && mkdir -p ~/ros2_ws/bags && cd ~/ros2_ws/bags
+source ~/ros2_ws/install/setup.bash
+ros2 bag record --max-cache-size 104857600 -o bag_zandvoort_4robots /scan /ego_racecar/odom /drive
+```
+
+#### Terminal 3 — Launch the 3 Clone Vehicles
+Starts all 3 clone agents simultaneously (pressing `Ctrl + C` stops all three):
+
+```bash
+(
+  trap 'kill 0' INT TERM EXIT
+  source ~/ros2_ws/install/setup.bash
+  ros2 run ftg_zandvoort ftg_node --ros-args -r __node:=ftg_opp  -p agent_name:=opp  -p v_max:=3.8 -p v_min:=1.4 -p center_bias:=0.65 -p lane_bias:=0.05 &
+  ros2 run ftg_zandvoort ftg_node --ros-args -r __node:=ftg_opp2 -p agent_name:=opp2 -p v_max:=4.1 -p v_min:=1.4 -p center_bias:=0.65 -p lane_bias:=0.05 &
+  ros2 run ftg_zandvoort ftg_node --ros-args -r __node:=ftg_opp3 -p agent_name:=opp3 -p v_max:=4.4 -p v_min:=1.4 -p center_bias:=0.65 -p lane_bias:=0.05 &
+  wait
+)
+```
+
+#### Terminal 4 — Launch the Main Vehicle (`ego`)
+```bash
+source ~/ros2_ws/install/setup.bash
+ros2 run ftg_zandvoort ftg_node --ros-args -p agent_name:=ego -p v_max:=6.5 -p v_min:=1.4 -p center_bias:=0.35
+```
+
+---
+
+### 3. Vehicle Parameters
+
+| Agent | Color | Initial Pose `(x, y, θ)` | `v_max` | `v_min` | `center_bias` | `lane_bias` |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: |
+| `ego` (Main) | Deep Blue | `(0.00, 0.00, 1.22)` | `6.5 m/s` | `1.4 m/s` | `0.35` | `0.00` |
+| `opp` (Clone 1) | Solid Black | `(1.72, 4.70, 1.22)` | `3.8 m/s` | `1.4 m/s` | `0.65` | `0.05` |
+| `opp2` (Clone 2) | Solid Black | `(2.92, 7.98, 1.22)` | `4.1 m/s` | `1.4 m/s` | `0.65` | `0.05` |
+| `opp3` (Clone 3) | Solid Black | `(4.12, 11.27, 1.22)` | `4.4 m/s` | `1.4 m/s` | `0.65` | `0.05` |
+
+---
+
+### 4. Exporting `.rosbag` to a Unified `.csv`
+
+After completing 10 laps, stop **Terminal 2** first (`Ctrl + C`) and run the synchronization script:
+
+```bash
+python3 ~/ros2_ws/src/ftg_zandvoort/scripts/bag_to_csv.py \
+  ~/ros2_ws/bags/bag_zandvoort_4robots \
+  ~/ros2_ws/bags/zandvoort_4robots.csv
+```
+
+> **Quick Cleanup (if residual processes remain after closing):**
+> ```bash
+> pkill -9 -f "ftg_node|gym_bridge|rviz2|map_server|robot_state_publisher|ros2 bag"
+> ```
 
 
 ---
