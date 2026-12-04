@@ -211,5 +211,5 @@ https://youtu.be/RhOwcxJKHNE      -     4 ROBOTS
 
 During the combined scenario (5 static obstacles + 2 vehicles overtaking), the `/scan`, `/ego_racecar/odom`, and `/drive` topics were recorded using `ros2 bag record` and synchronized into a single `.csv` file with `scripts/bag_to_csv.py`. Each row combines timestamp, vehicle position (`pos_x`, `pos_y`, `pos_z`, `yaw_rad`), linear and angular velocities (`vel_linear_x`, `vel_linear_y`, `vel_angular_z`), Ackermann drive commands (`drive_speed`, `drive_steering_angle`), and LiDAR scan ranges.
 
-* **Rosbag + Unified CSV (Google Drive):** `[https://drive.google.com/drive/folders/1MrLcm5uAASRtvruis7SON_57OCH7VVrE?usp=sharing]`
+* **Rosbag + Unified CSV (Google Drive):** https://drive.google.com/drive/folders/1MrLcm5uAASRtvruis7SON_57OCH7VVrE?usp=sharing
 ---
