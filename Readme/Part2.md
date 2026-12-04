@@ -145,4 +145,4 @@ Los tópicos `/scan`, `/ego_racecar/odom` y `/drive` fueron grabados con `ros2 b
 
 ### ViDEO
 
-https://youtu.be/WKZRyJAe5v0 
+https://youtu.be/8XdmpbzEmYE
