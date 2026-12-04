@@ -98,6 +98,101 @@ stheta: 1.22
   source ~/ros2_ws/install/setup.bash
   ros2 run ftg_zandvoort ftg_node
   ```
+  ## Parte 2: Simulación Multi-Agente (4 Vehículos + 5 Obstáculos Estáticos)
+
+Escenario sobre el circuito `Zandvoort_obs` con **5 obstáculos estáticos** y **4 vehículos autónomos simultáneos** ejecutando el controlador reactivo **Follow the Gap (`ftg_node.py`)**:
+* **Vehículo Principal (`ego` — Azul intenso):** `v_max = 6.5 m/s`, realiza adelantamientos sobre los clones.
+* **3 Vehículos Clones (`opp`, `opp2`, `opp3` — Negro intenso):** parten escalonados a `5.0 m`, `8.5 m` y `12.0 m` con velocidades progresivas (`3.8`, `4.1` y `4.4 m/s`).
+
+---
+
+### 1. Compilación y ajuste de ruta del mapa
+
+Antes de compilar, verifica que la ruta `map_path` dentro de `src/f1tenth_gym_ros/config/sim.yaml` apunte a la ubicación real del mapa en tu equipo:
+
+```yaml
+map_path: '/home/<TU_USUARIO>/ros2_ws/src/f1tenth_gym_ros/maps/Zandvoort_obs'
+```
+
+Luego compila ambos paquetes desde la raíz del workspace:
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select f1tenth_gym_ros ftg_zandvoort --symlink-install
+source ~/ros2_ws/install/setup.bash
+```
+
+---
+
+### 2. Ejecución paso a paso (4 terminales)
+
+#### Terminal 1 — Simulador y RViz
+Inicia el entorno con los 4 modelos URDF y el mapa `Zandvoort_obs`:
+
+```bash
+source ~/ros2_ws/install/setup.bash
+ros2 launch f1tenth_gym_ros gym_bridge_launch.py
+```
+
+> **Displays activos en RViz:**
+> * `RobotModel` para cada agente (`/ego_robot_description`, `/opp_robot_description`, `/opp2_robot_description`, `/opp3_robot_description`).
+> * `LaserScan` en `/scan`.
+> * `Marker` en `/ftg_hud_marker` (4 paneles HUD fijos en las esquinas), `/ftg_trajectory_marker` (trayectoria por vuelta) y `/ftg_target_marker` (punto objetivo).
+
+#### Terminal 2 — Grabación de telemetría con `ros2 bag` (iniciar antes de mover los carros)
+```bash
+rm -rf ~/ros2_ws/bags/bag_zandvoort_4robots && mkdir -p ~/ros2_ws/bags && cd ~/ros2_ws/bags
+source ~/ros2_ws/install/setup.bash
+ros2 bag record --max-cache-size 104857600 -o bag_zandvoort_4robots /scan /ego_racecar/odom /drive
+```
+
+#### Terminal 3 — Lanzar los 3 vehículos clones
+Arranca los 3 agentes simultáneamente (al presionar `Ctrl + C` se detienen los tres):
+
+```bash
+(
+  trap 'kill 0' INT TERM EXIT
+  source ~/ros2_ws/install/setup.bash
+  ros2 run ftg_zandvoort ftg_node --ros-args -r __node:=ftg_opp  -p agent_name:=opp  -p v_max:=3.8 -p v_min:=1.4 -p center_bias:=0.65 -p lane_bias:=0.05 &
+  ros2 run ftg_zandvoort ftg_node --ros-args -r __node:=ftg_opp2 -p agent_name:=opp2 -p v_max:=4.1 -p v_min:=1.4 -p center_bias:=0.65 -p lane_bias:=0.05 &
+  ros2 run ftg_zandvoort ftg_node --ros-args -r __node:=ftg_opp3 -p agent_name:=opp3 -p v_max:=4.4 -p v_min:=1.4 -p center_bias:=0.65 -p lane_bias:=0.05 &
+  wait
+)
+```
+
+#### Terminal 4 — Lanzar el vehículo principal (`ego`)
+```bash
+source ~/ros2_ws/install/setup.bash
+ros2 run ftg_zandvoort ftg_node --ros-args -p agent_name:=ego -p v_max:=6.5 -p v_min:=1.4 -p center_bias:=0.35
+```
+
+---
+
+### 3. Parámetros por vehículo
+
+| Agente | Color | Posición inicial `(x, y, θ)` | `v_max` | `v_min` | `center_bias` | `lane_bias` |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: |
+| `ego` (Principal) | Azul intenso | `(0.00, 0.00, 1.22)` | `6.5 m/s` | `1.4 m/s` | `0.35` | `0.00` |
+| `opp` (Clon 1) | Negro intenso | `(1.72, 4.70, 1.22)` | `3.8 m/s` | `1.4 m/s` | `0.65` | `0.05` |
+| `opp2` (Clon 2) | Negro intenso | `(2.92, 7.98, 1.22)` | `4.1 m/s` | `1.4 m/s` | `0.65` | `0.05` |
+| `opp3` (Clon 3) | Negro intenso | `(4.12, 11.27, 1.22)` | `4.4 m/s` | `1.4 m/s` | `0.65` | `0.05` |
+
+---
+
+### 4. Exportación de `.rosbag` a `.csv` unificado
+
+Al completar las 10 vueltas, detén primero la **Terminal 2** (`Ctrl + C`) y ejecuta el script de sincronización:
+
+```bash
+python3 ~/ros2_ws/src/ftg_zandvoort/scripts/bag_to_csv.py \
+  ~/ros2_ws/bags/bag_zandvoort_4robots \
+  ~/ros2_ws/bags/zandvoort_4robots.csv
+```
+
+> **Limpieza rápida (si quedan procesos residuales al cerrar):**
+> ```bash
+> pkill -9 -f "ftg_node|gym_bridge|rviz2|map_server|robot_state_publisher|ros2 bag"
+> ```
 
 ### Paso 3: Ejecutar Prueba 2 (2 robots a 5 m y rebase — 10 vueltas)
 Editar `~/ros2_ws/src/f1tenth_gym_ros/config/sim.yaml`:
