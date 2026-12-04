@@ -141,7 +141,7 @@ En el panel **Displays** agregar mediante **Add -> By topic**:
 Los tópicos `/scan`, `/ego_racecar/odom` y `/drive` fueron grabados con `ros2 bag record` y sincronizados en un único archivo `.csv` mediante `scripts/bag_to_csv.py`, incluyendo tiempo, posición (`x, y, z, yaw`), velocidad lineal y angular, comandos de control (`speed, steering_angle`) y mediciones del LiDAR.
 
 
-* **Parte 2  — Rebase Dinámico (Rosbag + CSV):** `[https://drive.google.com/file/d/1AdhiACzEYLgwOrMGtZ2QGZklbBXNh3zn/view?usp=drive_link]`
+* **Parte 2  — Rebase Dinámico (Rosbag + CSV):** `[https://drive.google.com/drive/folders/1MrLcm5uAASRtvruis7SON_57OCH7VVrE?usp=sharing]`
 
 ### ViDEO
 
