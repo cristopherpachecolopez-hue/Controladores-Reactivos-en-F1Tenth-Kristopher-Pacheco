@@ -109,7 +109,7 @@ map_path: '/home/kristopher/ros2_ws/src/f1tenth_gym_ros/
 ---
 ## 6. VIDEO
 
-https://youtu.be/WKZRyJAe5v0
+https://youtu.be/8XdmpbzEmYE
 ---
 
 ## 7. RECORDED DATA  Rosbag Recording and Unified Telemetry CSV
